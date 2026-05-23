@@ -1,0 +1,57 @@
+package org.example.parser
+
+import org.example.lexer.TokenType
+
+/**
+ * Числовой литерал
+ */
+class NumberExpression(
+    val value: Double
+): Expression()
+
+/**
+ * Строковый литерал
+ */
+class StringExpression(
+    val value: String
+): Expression()
+
+/**
+ * Обращение к переменной по имени
+ */
+class VariableExpression(
+    val name: String
+): Expression()
+
+/**
+ * Бинарная операция
+ */
+class BinaryExpression(
+    val left: Expression,
+    val operator: TokenType, // Храним тип оператора (PLUS, MINUS, EQEQ, AND и т.д.)
+    val right: Expression
+): Expression()
+
+/**
+ * Унарная операция
+ */
+class UnaryExpression(
+    val operator: TokenType, // MINUS или EXCL (!)
+    val right: Expression
+): Expression()
+
+/**
+ * Выражение присваивания
+ */
+class AssignExpression(
+    val name: String,
+    val value: Expression
+): Expression()
+
+/**
+ * Вызов функции: имя(аргументы)
+ */
+class CallExpression(
+    val calleeName: String,
+    val arguments: List<Expression>
+): Expression()
