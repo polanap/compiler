@@ -89,6 +89,7 @@ class TreeInterpreter {
         return when (expr) {
             is NumberExpression -> expr.value
             is StringExpression -> expr.value
+            is BoolExpression   -> expr.value
 
             is VariableExpression -> environment.get(expr.name)
 

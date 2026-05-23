@@ -95,7 +95,8 @@ class SemanticAnalyzer {
     fun visitExpression(expression: Expression) {
         when (expression) {
             is NumberExpression,
-            is StringExpression -> {
+            is StringExpression,
+            is BoolExpression -> {
                 // Литералы не требуют проверки
             }
             is VariableExpression -> {

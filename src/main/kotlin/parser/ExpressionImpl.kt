@@ -10,6 +10,14 @@ class NumberExpression(
 ): Expression()
 
 /**
+ * Булев литерал — появляется после свёртки константных условий оптимизатором.
+ * Интерпретатор, семантический анализатор и оптимизатор обязаны его поддерживать.
+ */
+class BoolExpression(
+    val value: Boolean
+): Expression()
+
+/**
  * Строковый литерал
  */
 class StringExpression(
