@@ -1,6 +1,10 @@
 package org.example
 
 import org.example.interpreter.TreeInterpreter
+import org.example.ir.IrInterpreter
+import org.example.ir.IrModule
+import org.example.ir.IrOptimizer
+import org.example.ir.IrTranslator
 import org.example.lexer.Lexer
 import org.example.optimizer.AstOptimizer
 import org.example.parser.Parser
@@ -51,6 +55,56 @@ object Compiller {
         }
 
         TreeInterpreter().interpret(optimized)
+        System.out.flush()
+    }
+
+    // ─── IR-пайплайн ─────────────────────────────────────────────────────────
+
+    /**
+     * AST → LLMR (без IR-оптимизации).
+     * @param optimizeAst если true — перед трансляцией запускает AstOptimizer
+     */
+    fun emitIr(code: String, optimizeAst: Boolean = true): IrModule {
+        var statements = parseAndCheck(code) ?: return IrModule()
+        if (optimizeAst) statements = AstOptimizer().optimize(statements)
+        return IrTranslator().translate(statements)
+    }
+
+    /**
+     * Полный пайплайн через IR:
+     * Лексика → Парсер → Семантика → [AST-DCE] → LLMR → [IR-OPT] → IrInterpreter
+     *
+     * @param verbose выводит в stderr сгенерированный LLMR и лог IR-оптимизаций
+     */
+    fun interpretViaIr(code: String, verbose: Boolean = false) {
+        val statements = parseAndCheck(code) ?: return
+
+        // Шаг 1: AST-оптимизация (свёртка констант + DCE на уровне AST)
+        val astOpt    = AstOptimizer()
+        val optimized = astOpt.optimize(statements)
+
+        // Шаг 2: Трансляция оптимизированного AST → LLMR
+        val rawIr = IrTranslator().translate(optimized)
+
+        // Шаг 3: IR-оптимизация (RJE + CP + DAE)
+        val irOpt      = IrOptimizer()
+        val finalIr    = irOpt.optimize(rawIr)
+
+        if (verbose) {
+            System.out.flush(); System.err.flush()
+            System.err.println("══════ LLMR (после оптимизаций) ══════")
+            System.err.print(finalIr.pretty())
+            if (irOpt.log.isNotEmpty()) {
+                System.err.println()
+                System.err.println("─── IR-оптимизации (${irOpt.log.size}) ───")
+                irOpt.log.forEach { System.err.println("  $it") }
+            }
+            System.err.println("══════════════════════════════════════")
+            System.err.flush()
+        }
+
+        // Шаг 4: Исполнение LLMR
+        IrInterpreter().execute(finalIr)
         System.out.flush()
     }
 

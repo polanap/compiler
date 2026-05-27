@@ -2,69 +2,68 @@ package org.example
 
 fun main() {
     println("══════════════════════════════════════════════")
-    println(" Demo 1: Constant Folding")
+    println(" Demo 1: LLMR — базовые инструкции")
     println("══════════════════════════════════════════════")
-    // 2 + 3 сворачивается в 5, "hello" + " world" в "hello world"
-    Compiller.optimizeAndInterpret("""
-        print 2 + 3;
-        print 10 - 4 * 2;
-        print "hello" + " " + "world";
-        var x = 5;
-        print x + 0;
-        print x * 1;
+    Compiller.interpretViaIr("""
+        var x = 10;
+        var y = 3;
+        print x + y;
+        print x * y - 1;
     """.trimIndent(), verbose = true)
 
     println()
     println("══════════════════════════════════════════════")
-    println(" Demo 2: Dead Branch Elimination (if/while)")
+    println(" Demo 2: LLMR — if/else → jumpif")
     println("══════════════════════════════════════════════")
-    // if (false) полностью удаляется, while (false) тоже
-    Compiller.optimizeAndInterpret("""
-        var x = 42;
-        if (1 > 2) {
-            print "мёртвая ветка — это не выведется";
+    Compiller.interpretViaIr("""
+        var score = 75;
+        if (score >= 90) {
+            print "отлично";
         } else {
-            print "живая ветка";
+            if (score >= 60) {
+                print "зачёт";
+            } else {
+                print "незачёт";
+            }
         }
-        while (3 < 1) {
-            print "мёртвый цикл";
-        }
-        print x;
     """.trimIndent(), verbose = true)
 
     println()
     println("══════════════════════════════════════════════")
-    println(" Demo 3: Unreachable code after return")
+    println(" Demo 3: LLMR — while → cond/body/end")
     println("══════════════════════════════════════════════")
-    Compiller.optimizeAndInterpret("""
-        fun clamp(value) {
-            if (value > 100) {
-                return 100;
-                print "недостижимо";
-            }
-            if (value < 0) {
-                return 0;
-                var dead = 999;
-            }
-            return value;
+    Compiller.interpretViaIr("""
+        var i = 1;
+        var sum = 0;
+        while (i <= 5) {
+            sum = sum + i;
+            i = i + 1;
         }
-        print clamp(150);
-        print clamp(-5);
-        print clamp(42);
+        print sum;
     """.trimIndent(), verbose = true)
 
     println()
     println("══════════════════════════════════════════════")
-    println(" Demo 4: Algebraic identities")
+    println(" Demo 4: LLMR — функция + рекурсия")
     println("══════════════════════════════════════════════")
-    Compiller.optimizeAndInterpret("""
-        var n = 7;
-        print n * 0;
-        print n * 1;
-        print n + 0;
-        print 0 + n;
-        print n - 0;
-        print 1 == 1;
-        print 1 != 2;
+    Compiller.interpretViaIr("""
+        fun factorial(n) {
+            if (n <= 1) { return 1; }
+            return n * factorial(n - 1);
+        }
+        print factorial(5);
+        print factorial(7);
     """.trimIndent(), verbose = true)
+
+    println()
+    println("══════════════════════════════════════════════")
+    println(" Demo 5: LLMR — только IR без запуска")
+    println("══════════════════════════════════════════════")
+    val ir = Compiller.emitIr("""
+        fun add(a, b) { return a + b; }
+        var result = add(3, 4);
+        print result;
+    """.trimIndent())
+    println(ir.pretty())
+    println("Всего инструкций: ${ir.totalInstructions}")
 }
