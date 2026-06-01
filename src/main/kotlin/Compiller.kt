@@ -29,7 +29,7 @@ object Compiller {
      * Лексика → Парсер → Семантика → Интерпретация
      */
     fun interpret(code: String) {
-        val statements = parseAndCheck(code) ?: return
+        val (statements, _) = parseAndCheck(code) ?: return
         TreeInterpreter().interpret(statements)
     }
 
@@ -40,9 +40,9 @@ object Compiller {
      * @param verbose если true — выводит отчёт оптимизаций в stderr
      */
     fun optimizeAndInterpret(code: String, verbose: Boolean = false) {
-        val statements = parseAndCheck(code) ?: return
+        val (statements, analyzer) = parseAndCheck(code) ?: return
 
-        val optimizer  = AstOptimizer()
+        val optimizer  = AstOptimizer(analyzer)
         val optimized  = optimizer.optimize(statements)
 
         if (verbose && optimizer.optimizations.isNotEmpty()) {
@@ -65,9 +65,10 @@ object Compiller {
      * @param optimizeAst если true — перед трансляцией запускает AstOptimizer
      */
     fun emitIr(code: String, optimizeAst: Boolean = true): IrModule {
-        var statements = parseAndCheck(code) ?: return IrModule()
-        if (optimizeAst) statements = AstOptimizer().optimize(statements)
-        return IrTranslator().translate(statements)
+        val (statements, analyzer) = parseAndCheck(code) ?: return IrModule()
+        var stmts = statements
+        if (optimizeAst) stmts = AstOptimizer(analyzer).optimize(stmts)
+        return IrTranslator().translate(stmts)
     }
 
     /**
@@ -77,10 +78,10 @@ object Compiller {
      * @param verbose выводит в stderr сгенерированный LLMR и лог IR-оптимизаций
      */
     fun interpretViaIr(code: String, verbose: Boolean = false) {
-        val statements = parseAndCheck(code) ?: return
+        val (statements, analyzer) = parseAndCheck(code) ?: return
 
-        // Шаг 1: AST-оптимизация (свёртка констант + DCE на уровне AST)
-        val astOpt    = AstOptimizer()
+        // Шаг 1: AST-оптимизация (свёртка констант + DCE на уровне AST + удаление неиспользуемых var)
+        val astOpt    = AstOptimizer(analyzer)
         val optimized = astOpt.optimize(statements)
 
         // Шаг 2: Трансляция оптимизированного AST → LLMR
@@ -110,8 +111,12 @@ object Compiller {
 
     // ─── Приватные вспомогательные ───────────────────────────────────────────
 
-    /** Лексика + парсинг + семантическая проверка. Возвращает null при ошибках. */
-    private fun parseAndCheck(code: String): List<Statement>? {
+    /**
+     * Лексика + парсинг + семантическая проверка.
+     * Возвращает пару (statements, analyzer) или null при ошибках.
+     * Analyzer передаётся дальше — оптимизатор использует его unusedVarStatements.
+     */
+    private fun parseAndCheck(code: String): Pair<List<Statement>, SemanticAnalyzer>? {
         val tokens     = Lexer(code).tokenize()
         val statements = Parser(tokens).parse()
         val analyzer   = SemanticAnalyzer()
@@ -123,6 +128,6 @@ object Compiller {
             return null
         }
         analyzer.warningsList.forEach { System.err.println("  [Warning] $it") }
-        return statements
+        return Pair(statements, analyzer)
     }
 }

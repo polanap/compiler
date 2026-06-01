@@ -7,6 +7,17 @@ class SemanticAnalyzer {
     private val errors: MutableList<String> = mutableListOf()
     private val warnings: MutableList<String> = mutableListOf()
 
+    /**
+     * Стек карт «имя → узел VarStatement» — по одной карте на каждый scope.
+     * Глобальный scope инициализируется сразу.
+     */
+    private val scopeVarNodes: MutableList<MutableMap<String, VarStatement>> =
+        mutableListOf(mutableMapOf())
+
+    /** Узлы VarStatement, переменные которых ни разу не были использованы. */
+    private val _unusedVarStatements: MutableSet<VarStatement> = mutableSetOf()
+    val unusedVarStatements: Set<VarStatement> get() = _unusedVarStatements
+
     fun analyze(statements: List<Statement>) {
         for (statement in statements) {
             visitStatement(statement)
@@ -20,8 +31,12 @@ class SemanticAnalyzer {
         when (statement) {
             is VarStatement -> {
                 // Сначала объявляем, чтобы внутри initializer можно было видеть уже объявленные переменные этого scope.
-                if (!environment.defineVariable(statement.name)) {
+                val defined = environment.defineVariable(statement.name)
+                if (!defined) {
                     errors.add("Variable '${statement.name}' is already defined.")
+                } else {
+                    // Запоминаем узел для последующего DCE (только если объявление успешно)
+                    scopeVarNodes.last()[statement.name] = statement
                 }
 
                 // Затем анализируем initializer, и только после этого помечаем переменную как инициализированную.
@@ -41,6 +56,7 @@ class SemanticAnalyzer {
             is BlockStatement -> {
                 val previousEnvironment = environment
                 environment = SemanticEnvironment(previousEnvironment)
+                scopeVarNodes.add(mutableMapOf())
 
                 for (innerStatement in statement.statements) {
                     visitStatement(innerStatement)
@@ -49,6 +65,7 @@ class SemanticAnalyzer {
                 // перед выходом из блока фиксируем предупреждения о неиспользуемых переменных этого scope
                 addUnusedWarningsForCurrentScope()
                 environment = previousEnvironment
+                scopeVarNodes.removeLast()
             }
             is IfStatement -> {
                 visitExpression(statement.condition)
@@ -67,6 +84,7 @@ class SemanticAnalyzer {
                 }
                 val previousEnvironment = environment
                 environment = SemanticEnvironment(previousEnvironment)
+                scopeVarNodes.add(mutableMapOf())
 
                 // Параметры регистрируем как инициализированные переменные
                 for (param in statement.parameters) {
@@ -79,7 +97,9 @@ class SemanticAnalyzer {
                     visitStatement(bodyStatement)
                 }
 
+                addUnusedWarningsForCurrentScope()
                 environment = previousEnvironment
+                scopeVarNodes.removeLast()
             }
             is ReturnStatement -> {
                 if (statement.value != null) {
@@ -144,8 +164,11 @@ class SemanticAnalyzer {
     }
 
     private fun addUnusedWarningsForCurrentScope() {
+        val currentNodes = scopeVarNodes.last()
         for (name in environment.getLocalUnusedVariables()) {
             warnings.add("Warning: variable '$name' is declared but never used.")
+            // Запоминаем узел по ссылке — оптимизатор использует именно его для DCE
+            currentNodes[name]?.let { _unusedVarStatements.add(it) }
         }
     }
 

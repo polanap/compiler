@@ -2,6 +2,7 @@ package org.example.optimizer
 
 import org.example.lexer.TokenType
 import org.example.parser.*
+import org.example.semantic.SemanticAnalyzer
 import kotlin.math.floor
 
 /**
@@ -21,14 +22,21 @@ import kotlin.math.floor
  *       • ExpressionStatement(константа) — нет эффекта → ∅
  *
  * Метод [optimize] возвращает новый AST (исходный не изменяется).
- * Список [optimizations] содержит человекочитаемый отчёт о применённых оптимизациях.
+ * Список [humanReadableOtimizations] содержит человекочитаемый отчёт о применённых оптимизациях.
  */
-class AstOptimizer {
+/**
+ * @param analyzer Если передан, использует [SemanticAnalyzer.unusedVarStatements]
+ *   для удаления объявлений переменных, которые ни разу не читаются.
+ *   Проверка выполняется по ссылке на узел AST — коллизии имён между разными
+ *   областями видимости исключены.
+ */
+class AstOptimizer(private val analyzer: SemanticAnalyzer? = null) {
 
     private val _optimizations = mutableListOf<String>()
 
-    /** Человекочитаемый список всех применённых оптимизаций после последнего вызова [optimize]. */
+    /** Список всех применённых оптимизаций после последнего вызова [optimize]. */
     val optimizations: List<String> get() = _optimizations
+
 
     // ─────────────────────────────────────────────────────────────────────────
     // Публичный API
@@ -89,10 +97,23 @@ class AstOptimizer {
 
         is PrintStatement -> PrintStatement(optimizeExpression(stmt.expression))
 
-        is VarStatement -> VarStatement(
-            name        = stmt.name,
-            initializer = stmt.initializer?.let { optimizeExpression(it) }
-        )
+        is VarStatement -> {
+            val initOpt = stmt.initializer?.let { optimizeExpression(it) }
+            if (analyzer != null && stmt in analyzer.unusedVarStatements) {
+                if (initOpt == null || isExprSideEffectFree(initOpt)) {
+                    // Инициализатор без побочных эффектов — объявление полностью бесполезно
+                    _optimizations.add("[DCE] Удалена неиспользуемая переменная '${stmt.name}'")
+                    null
+                } else {
+                    // Инициализатор имеет побочный эффект (вызов функции) — сохраняем объявление
+                    _optimizations.add("[DCE] Переменная '${stmt.name}' не используется, " +
+                            "но инициализатор имеет побочные эффекты — сохранена")
+                    VarStatement(name = stmt.name, initializer = initOpt)
+                }
+            } else {
+                VarStatement(name = stmt.name, initializer = initOpt)
+            }
+        }
 
         is BlockStatement -> BlockStatement(optimizeBlock(stmt.statements))
 
@@ -305,6 +326,18 @@ class AstOptimizer {
     /** Константа без side-effects: результат выражения как инструкция бессмысленен. */
     private fun isPureConstant(expr: Expression) =
         expr is NumberExpression || expr is StringExpression || expr is BoolExpression
+
+    /**
+     * Истинно, если вычисление выражения не производит наблюдаемых побочных эффектов.
+     * Вызовы функций ([CallExpression]) и присваивания ([AssignExpression]) — имеют эффекты.
+     */
+    private fun isExprSideEffectFree(expr: Expression): Boolean = when (expr) {
+        is NumberExpression, is StringExpression,
+        is BoolExpression,  is VariableExpression -> true
+        is BinaryExpression -> isExprSideEffectFree(expr.left) && isExprSideEffectFree(expr.right)
+        is UnaryExpression  -> isExprSideEffectFree(expr.right)
+        else                -> false   // CallExpression, AssignExpression
+    }
 
     fun exprDesc(expr: Expression): String = when (expr) {
         is NumberExpression   -> numStr(expr.value)
