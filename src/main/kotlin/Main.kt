@@ -57,7 +57,26 @@ fun main() {
 
     println()
     println("══════════════════════════════════════════════")
-    println(" Demo 5: LLMR — только IR без запуска")
+    println(" Demo 5: LLMR — массивы (литерал, индекс, мутация)")
+    println("══════════════════════════════════════════════")
+    Compiller.interpretViaIr("""
+        var a = [10, 20, 30];
+        print a;
+        print a[0] + a[2];
+        a[1] = 99;
+        print a;
+        var i = 0;
+        var sum = 0;
+        while (i < 3) {
+            sum = sum + a[i];
+            i = i + 1;
+        }
+        print sum;
+    """.trimIndent(), verbose = true)
+
+    println()
+    println("══════════════════════════════════════════════")
+    println(" Demo 6: LLMR — только IR без запуска")
     println("══════════════════════════════════════════════")
     val ir = Compiller.emitIr("""
         fun add(a, b) { return a + b; }

@@ -110,6 +110,31 @@ class TreeInterpreter {
                 }
             }
 
+            is ArrayExpression -> {
+                expr.elements.map { evaluate(it) }.toMutableList()
+            }
+
+            is IndexExpression -> {
+                val target = evaluate(expr.target)
+                if (target !is MutableList<*>) {
+                    throw RuntimeException("Индексация по не-массиву: ${target?.let { it::class.simpleName } ?: "null"}.")
+                }
+                val idx = indexToInt(evaluate(expr.index), target.size)
+                target[idx]
+            }
+
+            is IndexAssignExpression -> {
+                val target = evaluate(expr.target)
+                if (target !is MutableList<*>) {
+                    throw RuntimeException("Присваивание по индексу не-массиву: ${target?.let { it::class.simpleName } ?: "null"}.")
+                }
+                val idx = indexToInt(evaluate(expr.index), target.size)
+                val value = evaluate(expr.value)
+                @Suppress("UNCHECKED_CAST")
+                (target as MutableList<Any?>)[idx] = value
+                value
+            }
+
             is CallExpression -> {
                 val functionDecl = environment.getFunction(expr.calleeName)
                 val args = expr.arguments.map { evaluate(it) }
@@ -200,6 +225,24 @@ class TreeInterpreter {
         if (value is Double && value == kotlin.math.floor(value) && !value.isInfinite()) {
             return value.toLong().toString()
         }
+        if (value is MutableList<*>) {
+            return value.joinToString(prefix = "[", postfix = "]") { formatValue(it) }
+        }
         return value?.toString() ?: "null"
+    }
+
+    /** Преобразует значение индекса в Int и проверяет границы массива. */
+    private fun indexToInt(rawIndex: Any?, size: Int): Int {
+        if (rawIndex !is Double) {
+            throw RuntimeException("Индекс массива должен быть числом, получено: ${rawIndex?.let { it::class.simpleName } ?: "null"}.")
+        }
+        if (rawIndex != kotlin.math.floor(rawIndex) || rawIndex.isInfinite()) {
+            throw RuntimeException("Индекс массива должен быть целым, получено: $rawIndex.")
+        }
+        val idx = rawIndex.toInt()
+        if (idx < 0 || idx >= size) {
+            throw RuntimeException("Выход за границы массива: индекс $idx, размер $size.")
+        }
+        return idx
     }
 }

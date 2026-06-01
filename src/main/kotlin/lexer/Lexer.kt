@@ -97,6 +97,8 @@ class Lexer(input: String) {
             ')' -> addToken(TokenType.RPAREN,    ")",  start)
             '{' -> addToken(TokenType.LBRACE,    "{",  start)
             '}' -> addToken(TokenType.RBRACE,    "}",  start)
+            '[' -> addToken(TokenType.LBRACKET,  "[",  start)
+            ']' -> addToken(TokenType.RBRACKET,  "]",  start)
             '=' -> if (peek() == '=') { next(); addToken(TokenType.EQEQ, "==", start) }
                    else addToken(TokenType.EQ, "=", start)
             '!' -> if (peek() == '=') { next(); addToken(TokenType.NEQ,  "!=", start) }

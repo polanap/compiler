@@ -21,6 +21,9 @@ import org.example.parser.*
  *  BinaryExpression   →  IrBinOp(%tN, left, op, right)
  *  UnaryExpression    →  IrUnOp(%tN, "neg"/"not", operand)
  *  CallExpression     →  IrCall(%tN, name, args)
+ *  ArrayExpression    →  IrArrayNew(%tN, elements)
+ *  IndexExpression    →  IrIndexGet(%tN, target, index)
+ *  IndexAssignExpr.   →  IrIndexSet(target, index, value)
  *  IfStatement        →  jumpif + labels
  *  WhileStatement     →  jump + jumpif + labels
  *  FunctionStatement  →  IrFunction в module.functions
@@ -192,6 +195,32 @@ class IrTranslator {
             val dest = freshTemp()
             emit(IrCall(dest, expr.calleeName, args))
             IrReg(dest)
+        }
+
+        // [e1, e2, ...]  →  %tN = [<v1>, <v2>, ...]
+        is ArrayExpression -> {
+            val elems = expr.elements.map { translateExpression(it) }
+            val dest = freshTemp()
+            emit(IrArrayNew(dest, elems))
+            IrReg(dest)
+        }
+
+        // target[index]  →  %tN = <target>[<index>]
+        is IndexExpression -> {
+            val target = translateExpression(expr.target)
+            val index  = translateExpression(expr.index)
+            val dest   = freshTemp()
+            emit(IrIndexGet(dest, target, index))
+            IrReg(dest)
+        }
+
+        // target[index] = value  →  <target>[<index>] = <value>
+        is IndexAssignExpression -> {
+            val target = translateExpression(expr.target)
+            val index  = translateExpression(expr.index)
+            val value  = translateExpression(expr.value)
+            emit(IrIndexSet(target, index, value))
+            value
         }
 
         else -> IrConst(null)

@@ -92,6 +92,31 @@ class IrInterpreter {
                     pc++
                 }
 
+                // %dest = [v1, v2, ...]
+                is IrArrayNew -> {
+                    frame[instr.dest] = instr.elements.map { resolve(it, frame) }.toMutableList()
+                    pc++
+                }
+
+                // %dest = target[index]
+                is IrIndexGet -> {
+                    val target = resolve(instr.target, frame)
+                    val list   = asList(target)
+                    val idx    = indexToInt(resolve(instr.index, frame), list.size)
+                    frame[instr.dest] = list[idx]
+                    pc++
+                }
+
+                // target[index] = value
+                is IrIndexSet -> {
+                    val target = resolve(instr.target, frame)
+                    val list   = asList(target)
+                    val idx    = indexToInt(resolve(instr.index, frame), list.size)
+                    @Suppress("UNCHECKED_CAST")
+                    (list as MutableList<Any?>)[idx] = resolve(instr.value, frame)
+                    pc++
+                }
+
                 // .label:  →  nop (просто точка для jump)
                 is IrLabel -> pc++
 
@@ -203,9 +228,33 @@ class IrInterpreter {
             if (instr is IrLabel) instr.name to i else null
         }.toMap()
 
-    /** Форматирует значение для вывода (Double без лишнего .0). */
+    /** Форматирует значение для вывода (Double без лишнего .0, массивы как [a, b]). */
     private fun fmt(v: Any?): String {
         if (v is Double && v == floor(v) && !v.isInfinite()) return v.toLong().toString()
+        if (v is List<*>) return v.joinToString(prefix = "[", postfix = "]") { fmt(it) }
         return v?.toString() ?: "null"
+    }
+
+    /** Приводит значение к изменяемому списку или бросает понятную ошибку. */
+    private fun asList(v: Any?): MutableList<*> {
+        if (v !is MutableList<*>) {
+            error("Индексация по не-массиву: ${v?.let { it::class.simpleName } ?: "null"}.")
+        }
+        return v
+    }
+
+    /** Преобразует значение индекса в Int и проверяет границы массива. */
+    private fun indexToInt(rawIndex: Any?, size: Int): Int {
+        if (rawIndex !is Double) {
+            error("Индекс массива должен быть числом, получено: ${rawIndex?.let { it::class.simpleName } ?: "null"}.")
+        }
+        if (rawIndex != floor(rawIndex) || rawIndex.isInfinite()) {
+            error("Индекс массива должен быть целым, получено: $rawIndex.")
+        }
+        val idx = rawIndex.toInt()
+        if (idx < 0 || idx >= size) {
+            error("Выход за границы массива: индекс $idx, размер $size.")
+        }
+        return idx
     }
 }

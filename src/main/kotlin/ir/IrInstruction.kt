@@ -58,6 +58,46 @@ data class IrUnOp(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Массивы
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * %dest = [e1, e2, ..., eN]
+ * Создание нового массива из вычисленных элементов.
+ * Соответствует ArrayExpression в AST.
+ */
+data class IrArrayNew(val dest: String, val elements: List<IrValue>) : IrInstruction() {
+    override fun pretty(): String =
+        "  %$dest = [${elements.joinToString(", ") { it.pretty() }}]"
+}
+
+/**
+ * %dest = <target>[<index>]
+ * Чтение элемента массива по индексу.
+ * Соответствует IndexExpression в AST.
+ */
+data class IrIndexGet(
+    val dest: String,
+    val target: IrValue,
+    val index: IrValue
+) : IrInstruction() {
+    override fun pretty() = "  %$dest = ${target.pretty()}[${index.pretty()}]"
+}
+
+/**
+ * <target>[<index>] = <value>
+ * Запись элемента массива по индексу (мутация массива на месте).
+ * Соответствует IndexAssignExpression в AST.
+ */
+data class IrIndexSet(
+    val target: IrValue,
+    val index: IrValue,
+    val value: IrValue
+) : IrInstruction() {
+    override fun pretty() = "  ${target.pretty()}[${index.pretty()}] = ${value.pretty()}"
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Переходы и метки
 // ─────────────────────────────────────────────────────────────────────────────
 

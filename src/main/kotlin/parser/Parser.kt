@@ -133,6 +133,9 @@ class Parser(
             if (expr is VariableExpression) {
                 return AssignExpression(expr.name, value)
             }
+            if (expr is IndexExpression) {
+                return IndexAssignExpression(expr.target, expr.index, value)
+            }
 
             throw Exception("[Parser Error] Position ${equals.position}: Недопустимая цель для присваивания.")
         }
@@ -229,7 +232,7 @@ class Parser(
         return parseCall()
     }
 
-    // 8.5. Вызов функции: имя(аргументы)
+    // 8.5. Вызов функции: имя(аргументы)  и  индексация: expr[index]
     private fun parseCall(): Expression {
         var expr = parsePrimary()
 
@@ -247,6 +250,10 @@ class Parser(
                     throw Exception("[Parser Error] Position ${previous().position}: Ожидается имя функции перед '('.")
                 }
                 expr = CallExpression(expr.name, args)
+            } else if (match(TokenType.LBRACKET)) {
+                val index = parseExpression()
+                consume(TokenType.RBRACKET, "Ожидается ']' после индекса.")
+                expr = IndexExpression(expr, index)
             } else {
                 break
             }
@@ -275,6 +282,17 @@ class Parser(
             val expr = parseExpression()
             consume(TokenType.RPAREN, "Ожидается ')' после выражения.")
             return expr
+        }
+
+        if (match(TokenType.LBRACKET)) {
+            val elements = mutableListOf<Expression>()
+            if (!check(TokenType.RBRACKET)) {
+                do {
+                    elements.add(parseExpression())
+                } while (match(TokenType.COMMA))
+            }
+            consume(TokenType.RBRACKET, "Ожидается ']' после элементов массива.")
+            return ArrayExpression(elements)
         }
 
         throw Exception("[Parser Error] Position ${peek().position}: Ожидается выражение.")

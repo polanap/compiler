@@ -63,3 +63,27 @@ class CallExpression(
     val calleeName: String,
     val arguments: List<Expression>
 ): Expression()
+
+/**
+ * Литерал массива: [e1, e2, ..., eN]
+ */
+class ArrayExpression(
+    val elements: List<Expression>
+): Expression()
+
+/**
+ * Обращение по индексу: target[index]
+ */
+class IndexExpression(
+    val target: Expression,
+    val index: Expression
+): Expression()
+
+/**
+ * Присваивание по индексу: target[index] = value
+ */
+class IndexAssignExpression(
+    val target: Expression,
+    val index: Expression,
+    val value: Expression
+): Expression()

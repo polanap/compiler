@@ -166,6 +166,9 @@ class IrOptimizer {
             is IrCall    -> IrCall(instr.dest, instr.name, instr.args.map { rep(it) })
             is IrReturn  -> IrReturn(instr.value?.let { rep(it) })
             is IrPrint   -> IrPrint(rep(instr.value))
+            is IrArrayNew -> IrArrayNew(instr.dest, instr.elements.map { rep(it) })
+            is IrIndexGet -> IrIndexGet(instr.dest, rep(instr.target), rep(instr.index))
+            is IrIndexSet -> IrIndexSet(rep(instr.target), rep(instr.index), rep(instr.value))
             else         -> instr
         }
     }
@@ -182,6 +185,9 @@ class IrOptimizer {
             is IrCall    -> instr.args.forEach { add(it) }
             is IrReturn  -> instr.value?.let { add(it) }
             is IrPrint   -> add(instr.value)
+            is IrArrayNew -> instr.elements.forEach { add(it) }
+            is IrIndexGet -> { add(instr.target); add(instr.index) }
+            is IrIndexSet -> { add(instr.target); add(instr.index); add(instr.value) }
             else         -> {}
         }
     }

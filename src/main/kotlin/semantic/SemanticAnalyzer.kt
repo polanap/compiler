@@ -157,10 +157,51 @@ class SemanticAnalyzer {
                     visitExpression(arg)
                 }
             }
+            is ArrayExpression -> {
+                for (element in expression.elements) {
+                    visitExpression(element)
+                }
+                checkArrayElementsSameType(expression)
+            }
+            is IndexExpression -> {
+                visitExpression(expression.target)
+                visitExpression(expression.index)
+            }
+            is IndexAssignExpression -> {src/main/kotlin/Main.kt
+                visitExpression(expression.target)
+                visitExpression(expression.index)
+                visitExpression(expression.value)
+            }
             else -> {
                 errors.add("Unsupported expression type: ${expression::class.simpleName}")
             }
         }
+    }
+
+    /**
+     * Проверка, что все элементы массива имеют один и тот же статически известный тип.
+     * Тип определяется только для литералов (число/строка/булево); для переменных и
+     * прочих динамических выражений тип считается неизвестным и пропускается.
+     */
+    private fun checkArrayElementsSameType(array: ArrayExpression) {
+        var knownType: String? = null
+        for (element in array.elements) {
+            val t = staticTypeOf(element) ?: continue
+            if (knownType == null) {
+                knownType = t
+            } else if (knownType != t) {
+                errors.add("Array literal contains elements of different types: '$knownType' and '$t'.")
+                return
+            }
+        }
+    }
+
+    private fun staticTypeOf(expr: Expression): String? = when (expr) {
+        is NumberExpression -> "number"
+        is StringExpression -> "string"
+        is BoolExpression   -> "bool"
+        is ArrayExpression  -> "array"
+        else                -> null
     }
 
     private fun addUnusedWarningsForCurrentScope() {

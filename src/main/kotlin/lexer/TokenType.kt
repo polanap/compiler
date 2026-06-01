@@ -22,6 +22,7 @@ enum class TokenType {
     //Grouping
     LPAREN, RPAREN,
     LBRACE, RBRACE,
+    LBRACKET, RBRACKET,
     SEMICOLON,
 
     EOF;
